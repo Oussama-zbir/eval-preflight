@@ -100,7 +100,9 @@ class EvalRun(BaseModel):
 
 Rules: evaluator identity is `EvaluatorRef.id`. Display names are data to be checked, not trusted.
 A case-run is the pair `(case_id, run_index)`. Coverage denominators count case-runs whose task did not fail,
-unless stated otherwise. An `EvalRun` is rejected (`LoadError`, CLI exit 2) when a case-run is duplicated, when
+unless stated otherwise. Attachment is measurement presence (§15, amendment 6): a value, an error, or
+`value=None, error=None` on a case-run means the evaluator was attached there (and produced a result, failed,
+or produced nothing); no measurement means it was not attached, or that the source does not record attachment. An `EvalRun` is rejected (`LoadError`, CLI exit 2) when a case-run is duplicated, when
 one case-run has two measurements with the same evaluator id, when one evaluator id has more than one `kind`
 across the run (§15, amendment 4), or when a measurement has both a non-null `value` and a non-null `error`
 (§15, amendment 5).
@@ -113,12 +115,12 @@ Defaults are deliberately strict; everything is configurable.
 | # | Check id | Detects | Default outcome |
 |---|---|---|---|
 | 1 | `task-failures` | case-runs with `task_error` | FAIL if rate > `--max-task-failure-rate` (0.0). Always report n/N. |
-| 2 | `evaluator-coverage` | per evaluator id: case-runs with a non-null, finite value / eligible case-runs; NaN/inf values do not count as covered | FAIL if any evaluator < `--min-coverage` (1.0). Always print `n/N (pct)` per evaluator. A separate "non-finite value" finding per evaluator with any NaN/inf value: FAIL, no threshold (§15). |
+| 2 | `evaluator-coverage` | per evaluator id: case-runs with a non-null, finite value / the denominator of `--coverage-scope`: `eligible` (default) = eligible case-runs, `attached` = eligible case-runs with any measurement for the evaluator (§15, amendment 6); NaN/inf values do not count as covered | FAIL if any evaluator < `--min-coverage` (1.0). Always print `n/N (pct)` per evaluator. When an uncovered case-run has no measurement for the evaluator and attachment is not known, append the attachment-unknown hint (§15, amendment 6). A separate "non-finite value" finding per evaluator with any NaN/inf value: FAIL, no threshold (§15). |
 | 3 | `evaluator-errors` | per evaluator id: case-runs where `error` is set | FAIL if rate > `--max-evaluator-error-rate` (0.0). Include the most common error message. |
 | 4 | `name-collision` | (a) one display name maps to ≥2 evaluator ids across the run; (b) one evaluator id maps to ≥2 display names | FAIL. Message must show the mapping, e.g. `"Judge" → Judge(rubric='strict') on c1; Judge(rubric='lenient') on c2, c3, c4`. |
 | 5 | `aggregation-consistency` | per evaluator id (score/assertion): pooled mean over all case-runs vs mean of per-case means; and, if `reported_aggregates` is present, whether the reported number is reproducible from the raw results by either estimator | WARN when the two estimators differ by more than `--aggregation-tolerance` (1e-9), stating both values; FAIL when a reported aggregate matches neither estimator; WARN ("cannot be checked") when a reported aggregate has no numeric values under its name. NaN/inf values are excluded from both estimators. `--strict-aggregation` turns the estimator WARN into FAIL. |
 | 6 | `constant-output` | a score or label evaluator returned the identical value on every eligible case-run where it produced a finite value, with ≥ `--min-cases-for-constant` (5) such case-runs; assertions are exempt (§15) | WARN (likely a stuck judge or a degenerate rubric). |
-| 7 | `baseline-comparability` (only with `--baseline`) | case_id sets differ (added/removed); evaluator id sets differ; candidate coverage lower than baseline for any evaluator; different repeat counts | WARN for added/removed cases and evaluator-set differences (FAIL with `--require-same-cases`); FAIL when candidate coverage < baseline coverage for an evaluator; WARN on repeat-count mismatch. |
+| 7 | `baseline-comparability` (only with `--baseline`) | case_id sets differ (added/removed); evaluator id sets differ; candidate coverage lower than baseline for any evaluator, both computed under one coverage scope (§15, amendment 6); different repeat counts | WARN for added/removed cases and evaluator-set differences (FAIL with `--require-same-cases`); FAIL when candidate coverage < baseline coverage for an evaluator; WARN on repeat-count mismatch. |
 
 Overall verdict: `FAIL` if any FAIL finding; `WARN` if only WARN findings (exit 0 unless `--warnings-as-errors`);
 `PASS` otherwise.
@@ -158,6 +160,15 @@ pydantic-ai `main`, Oct 2026). Mapping:
   `assertions`), keyed by display name. From JSON, leave `None`. The in-memory path requires the optional
   `pydantic-evals` extra (Python ≥ 3.11); the JSON path never imports it.
 - `source_version` from `importlib.metadata.version("pydantic-evals")` when available.
+- **Dataset-aware loading** (§15, amendment 6), in-memory only: `from_pydantic_evals(report, dataset=dataset)`,
+  `load(report, dataset=dataset)` and `check_pydantic_evals(report, dataset=dataset)`. Each report case-run is
+  matched to the dataset case reported as `case.name or f"Case {i}"` (1-based; repeats through
+  `source_case_name`); the attached evaluators are `case.evaluators + dataset.evaluators`, identified from
+  `evaluator.as_spec()`. An attached evaluator with neither a result nor a failure on an eligible case-run gets a
+  measurement `value=None, error=None` with id `evaluator_id(as_spec(), get_default_evaluation_name())` (the id
+  of its failures). Mismatched cases, a result from an unattached evaluator, colliding case names, or two
+  attached evaluators with one id raise `LoadError`. The run is marked dataset-aware outside the serialized
+  model. JSON loading is unchanged and takes no dataset.
 - **Identity guard:** if the source metadata needed to recover an evaluator's identity is missing,
   do not silently infer identity from a display key. Report the attribution as unverifiable and
   add an explicit fixture for that case before declaring the adapter production-ready.
@@ -175,7 +186,8 @@ CLI (argparse, no extra deps):
 
 ```
 eval-preflight check RESULTS [--format auto|generic|pydantic-evals|promptfoo] [--baseline BASELINE]
-    [--min-coverage 1.0] [--max-evaluator-error-rate 0.0] [--max-task-failure-rate 0.0]
+    [--min-coverage 1.0] [--coverage-scope eligible|attached] [--max-evaluator-error-rate 0.0]
+    [--max-task-failure-rate 0.0]
     [--aggregation-tolerance 1e-9] [--strict-aggregation] [--min-cases-for-constant 5]
     [--require-same-cases] [--warnings-as-errors] [--json] [--quiet]
 ```
@@ -190,6 +202,9 @@ Python API:
 from eval_preflight import load, check
 result = check(load("results.json"))          # auto-detect format
 result = check_pydantic_evals(report, baseline=None)   # in-memory report
+result = check_pydantic_evals(report, dataset=dataset) # with attachment; scope defaults to "attached"
+run = load(report, dataset=dataset)           # in-memory report as an EvalRun
+CheckConfig(coverage_scope="eligible")        # or "attached"; an explicit value always wins
 result.verdict            # "PASS" | "WARN" | "FAIL"
 result.findings           # list[Finding]
 result.to_json()
@@ -383,6 +398,30 @@ Settled points (same date):
      amendment is `score: 0.0` next to the error message, reported in review for NeMo's evaluator before
      #2479 (not reproduced in this repository). Such a 0.0 is not a score, and a run full of them can look
      complete and uniformly bad instead of broken.
+
+6. Decided by the maintainer on 2026-12-02, for v0.3.0, after dogfood finding 2 (docs/dogfood.md): coverage on
+   case-scoped evaluators. The data model stays frozen; attachment is carried by measurement presence.
+   - **Attachment semantics.** On a case-run, a measurement with a value: attached, produced a result; with an
+     error: attached, failed; `value=None, error=None`: attached, produced nothing; no measurement: not
+     attached, or attachment unknown when the source does not record it.
+   - **Coverage scope.** `--coverage-scope {eligible,attached}` and `CheckConfig.coverage_scope`, default
+     `eligible` (verdicts unchanged). `eligible`: denominator = all eligible case-runs. `attached`: denominator
+     = eligible case-runs with any measurement for the evaluator, including errors and explicit nulls. Finite
+     values, the non-finite finding, thresholds and task-failure exclusion are unchanged.
+     `evaluator-errors`, `name-collision`, `aggregation-consistency` and `constant-output` are unchanged.
+   - **Baseline.** `baseline-comparability` computes both runs' coverage under one scope: the explicit one;
+     else `attached` when both runs are dataset-aware; else `eligible`.
+   - **pydantic-evals with its Dataset.** As in §7.2. A pydantic-evals report does not record attachment
+     (`ReportCase` fields verified on 2.61.0 and 2.71.0). A dataset-aware run defaults to `attached`; an
+     explicitly set `eligible` overrides it. Provenance is not a field of `EvalRun` and is not serialized.
+   - **Diagnostic.** When an evaluator is uncovered on case-runs that carry no measurement for it, and the
+     run is not dataset-aware, the coverage message ends with `; the report does not record whether it was
+     attached there — pass the dataset or use --coverage-scope attached if this evaluator is case-scoped`.
+     Severities are unchanged.
+   - **Known limits.** Without a dataset, `attached` cannot tell a deliberate `{}` from a silently lost
+     result, so a `{}`-returning evaluator passes on the case-runs where it reported. A named output missing
+     while its evaluator returned other outputs is outside that output's `attached` denominator, with or
+     without the dataset (scenario C passes coverage under `attached`; it still FAILs under the default).
 
 Clarifications answered by the spec author during implementation (2026-10-29):
 

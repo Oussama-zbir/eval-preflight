@@ -6,6 +6,28 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Coverage scope ([SPEC.md](SPEC.md) §15, amendment 6): `--coverage-scope {eligible,attached}` and
+  `CheckConfig(coverage_scope=...)`. `eligible` (default, verdicts unchanged) divides by every
+  case-run whose task did not fail; `attached` divides by the case-runs with a measurement for the
+  evaluator, counting errors and explicit nulls. `baseline-comparability` computes both runs'
+  coverage under one scope, and coverage details now include `coverage_scope`.
+- Dataset-aware pydantic-evals loading: `from_pydantic_evals(report, dataset=dataset)`,
+  `load(report, dataset=dataset)` and `check_pydantic_evals(report, dataset=dataset)`. Each case-run
+  is matched to its dataset case; an attached evaluator that produced nothing becomes an explicit
+  null measurement; the coverage scope defaults to `attached` unless set explicitly. A dataset that
+  does not match the report raises `LoadError`. `EvalRun`'s schema and JSON are unchanged.
+- `load()` accepts an in-memory pydantic-evals `EvaluationReport` as well as a path.
+- [docs/input-format.md](docs/input-format.md#attachment): attachment semantics for generic
+  exporters (absent measurement vs explicit `value: null, error: null`).
+- `scripts/make_dogfood_reports.py` also writes each example converted with its dataset
+  (`tests/fixtures/dogfood/*.with_dataset.json`); docs/dogfood.md finding 2 has the measured
+  results under both scopes and with the dataset.
+
+### Changed
+- `evaluator-coverage` messages end with "; the report does not record whether it was attached
+  there — pass the dataset or use --coverage-scope attached if this evaluator is case-scoped" when
+  an uncovered case-run has no measurement for the evaluator and attachment is unknown. Severities
+  are unchanged. Under `attached`, messages read `n/N attached case-runs`.
 - README "How it works": the adapter → `EvalRun` → checks → `CheckResult` pipeline as a
   diagram, and the three design decisions behind it (one model between formats and checks,
   ambiguous input rejected with exit 2, every output a view of one `CheckResult`).

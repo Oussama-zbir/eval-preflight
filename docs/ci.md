@@ -43,6 +43,11 @@ explain in review:
 - `--max-task-failure-rate 0.02`: tolerate a known flaky upstream on a large suite.
 - `--min-coverage 0.95` / `--max-evaluator-error-rate 0.05`: an LLM judge with occasional
   rate-limit errors. The coverage finding still prints `n/N`, so the gap stays visible.
+- `--coverage-scope attached`: the suite attaches some evaluators to specific cases. Coverage is
+  then counted over the case-runs with a measurement for each evaluator; errors still count
+  against it, but an evaluator that returned `{}` passes where it reported nothing
+  ([details](checks.md#2-evaluator-coverage)). Use it in preference to a lower `--min-coverage`,
+  which would also hide a judge that silently dropped cases. Applies to `--baseline` too.
 - `--strict-aggregation`: fail when the pooled mean and the mean of per-case means disagree,
   for gates that compare numbers across runs with different repeat settings.
 - `--warnings-as-errors`: make every WARN (constant output, aggregation divergence, baseline

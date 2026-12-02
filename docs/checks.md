@@ -5,8 +5,10 @@ structured `details`. The overall verdict is `FAIL` if any finding fails, `WARN`
 else `PASS`. Defaults are deliberately strict.
 
 Terms: a **case-run** is the pair `(case_id, run_index)`. An **eligible** case-run is one whose
-task did not fail. Evaluator identity is the evaluator **id**, never its display name. When a run
-has repeats, case-runs are labelled `case_id[run_index]`; otherwise just `case_id`.
+task did not fail. An evaluator is **attached** to a case-run that carries a measurement for it:
+a value, an error, or an explicit `null` ([input format](input-format.md#attachment)). Evaluator
+identity is the evaluator **id**, never its display name. When a run has repeats, case-runs are
+labelled `case_id[run_index]`; otherwise just `case_id`.
 
 All seven checks of [SPEC.md](../SPEC.md) §6 are implemented: 1–4 since 0.0.1, 5–6 since
 0.0.2, 7 unreleased. Check 7 runs only with `--baseline`.
@@ -50,7 +52,54 @@ FAIL  evaluator-coverage      Judge(rubric='strict') scored 1/4 case-runs (25%)
 PASS  evaluator-coverage      Judge(rubric='lenient') scored 4/4 case-runs (100%)
 ```
 
-`details`: `evaluator_id`, `covered`, `eligible`, `coverage`, `threshold`, `uncovered_case_runs`.
+`details`: `evaluator_id`, `covered`, `eligible` (the denominator under the scope in use),
+`coverage`, `threshold`, `coverage_scope`, `uncovered_case_runs`.
+
+**Coverage scope** ([SPEC.md](../SPEC.md) §15, amendment 6). `--coverage-scope` (Python:
+`CheckConfig(coverage_scope=...)`) picks the denominator:
+
+| Scope | Denominator per evaluator | Use when |
+|---|---|---|
+| `eligible` (default) | every eligible case-run | every evaluator should run on every case |
+| `attached` | eligible case-runs with a measurement for the evaluator: a value, an error or an explicit `null` | some evaluators are case-scoped |
+
+The numerator is the same in both: case-runs with a finite value. Errors, explicit nulls and
+non-finite values count in the `attached` denominator and stay uncovered, so a judge that raised
+on 3 of 4 cases fails under both scopes (golden scenario A, `tests/test_coverage_scope.py`).
+Failed tasks are excluded under both. The non-finite finding and the threshold work the same way.
+Under `attached` the message says `attached case-runs`:
+
+```
+FAIL  evaluator-coverage      IsInstance('str') scored 1/4 case-runs (25%); the report does not record whether it was attached there — pass the dataset or use --coverage-scope attached if this evaluator is case-scoped
+PASS  evaluator-coverage      IsInstance('str') scored 1/1 attached case-runs (100%)
+```
+
+The first line is `eligible` on a pydantic-evals report in which `IsInstance` was attached to one
+case of four (`Case(evaluators=...)`). The hint is appended, whatever the severity, when at least
+one uncovered case-run has no measurement for the evaluator at all, so the input cannot say
+whether the evaluator ran there. It is not appended when every uncovered case-run has an error or
+an explicit null, nor under `attached`, nor when attachment came from a dataset.
+
+With a pydantic-evals `Dataset` (`check_pydantic_evals(report, dataset=dataset)` or
+`load(report, dataset=dataset)`), attachment is known: an attached evaluator that produced nothing
+becomes an explicit null, and the scope defaults to `attached`. An explicitly set scope always
+wins, including `eligible` ([input format](input-format.md#dataset-aware-loading)).
+
+**The trade-off.** Without a record of attachment, `attached` cannot tell "not attached here" from
+"attached, produced nothing, and the framework kept no trace". In pydantic-evals an evaluator
+that returns `{}` leaves no trace: no result and no failure. So under `attached` without the
+dataset, an evaluator that silently returned `{}` on 9 cases of 10 passes on the one case it
+reported. `eligible` fails it, and so does `attached` with the dataset, which turns the `{}` into an
+explicit null under the evaluator's own id (`tests/test_adapter_pydantic_evals_dataset.py`;
+[docs/dogfood.md](dogfood.md), finding 2). Prefer the dataset over `--coverage-scope attached` when
+you have it.
+
+**What the scope cannot see.** One output of a multi-output evaluator that is missing while the
+evaluator returned other outputs on that case-run is not attached for that output id under
+`attached`, with or without the dataset: the dataset says the evaluator was attached, not which
+outputs it returns. Golden scenario C (four outputs, each on one case of two) therefore fails
+coverage under `eligible` and passes under `attached`. Use `eligible` if every output must appear
+on every case.
 
 **Non-finite values** ([SPEC.md](../SPEC.md) §15, amendment 3). A NaN or infinite score is a
 broken number, not evidence: averaged in, it turns every mean into NaN. Python's `json` module
@@ -196,8 +245,11 @@ PASS  constant-output         no score or label evaluator returned a single valu
 - cases added or removed (`case_id` sets differ);
 - evaluators added or removed (evaluator id sets differ);
 - an evaluator present in both whose coverage is lower in the candidate. Coverage is computed as
-  in check 2 (finite values over eligible case-runs) and compared as exact fractions, so 3/4 and
-  6/8 are equal. A candidate with no eligible case-runs has coverage 0;
+  in check 2 (finite values over the scope's denominator) and compared as exact fractions, so 3/4
+  and 6/8 are equal. A candidate with no case-runs in the denominator has coverage 0. Both runs
+  use one scope: the one set explicitly; else `attached` when both runs were loaded with their
+  datasets; else `eligible`. So a dataset-aware candidate compared with a plain baseline is
+  compared under `eligible`, even though its own `evaluator-coverage` uses `attached`;
 - a case whose number of case-runs (repeats, including failed ones) differs.
 
 **Why it matters.** "The score went from 0.71 to 0.78" is only a statement about the model if
@@ -217,8 +269,14 @@ WARN  baseline-comparability  repeat counts differ from the baseline: a 1 → 2,
 ```
 
 `details`: `kind` (`cases`, `evaluators`, `coverage` or `repeats`); `added`/`removed` for set
-differences; `evaluator_id`, `baseline_covered`, `baseline_eligible`, `covered`, `eligible` for
-coverage; `counts` (`case_id → [baseline, candidate]`) for repeats.
+differences; `evaluator_id`, `baseline_covered`, `baseline_eligible`, `covered`, `eligible`,
+`coverage_scope` for coverage; `counts` (`case_id → [baseline, candidate]`) for repeats.
+
+The scope can change the verdict. A candidate that measured an evaluator on fewer cases without
+losing a result (`e` on c1 only, versus c1 and c2 in the baseline) has dropped from 2/2 to 1/2
+under `eligible` and is 1/1 against 2/2 under `attached`, which is no drop. A dataset-aware
+candidate also has explicit-null ids (e.g. `ValidateTimeRange()`) that a plain baseline lacks,
+which shows up as an evaluator-set WARN; compare like with like.
 
 Python: `check(run, config, baseline=baseline_run)`, or
 `check_pydantic_evals(report, baseline=other_report_or_run)`.

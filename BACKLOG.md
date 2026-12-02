@@ -19,8 +19,13 @@ Ideas outside the current milestone, one line each. Not implemented unless asked
 - promptfoo: multi-prompt/provider exports (needs a decision on whether case ids include the provider).
 - promptfoo: a throwing or `undefined`-returning `javascript` assertion is an unflagged FAIL (verified in 0.125.1,
   docs/research-notes.md); its only marker is the reason prefix `Custom function threw error:`. Detect it only if asked.
-- Coverage on case-scoped evaluators: pydantic-evals reports do not record which evaluators a case had,
-  so per-case evaluators and `{}`-returning evaluators fail coverage (docs/dogfood.md, finding 2). Needs a design decision.
+- Coverage of named outputs: under `--coverage-scope attached`, an output missing while its evaluator returned
+  other outputs on that case-run is not counted against it, even with the dataset (which outputs an evaluator
+  returns is not recorded anywhere). Scenario C passes coverage under `attached` for this reason.
+- Dataset-aware loading of a JSON pydantic-evals report (`load(path, dataset=...)` is refused; only in-memory
+  reports take a dataset).
+- The attachment-unknown coverage hint names "pass the dataset", which only applies to pydantic-evals; generic
+  and promptfoo inputs get the same text.
 - promptfoo: check named-score sums (`prompts[].metrics.namedScores`) as reported aggregates.
 - constant-output: a run alternating `0.0` and `False` can print "returned False"; wording only.
 - aggregation-consistency: on task failures, "matches neither estimator" could say that values from failed case-runs were excluded.
@@ -33,3 +38,9 @@ Ideas outside the current milestone, one line each. Not implemented unless asked
 - In-memory `EvaluationReport` path: part of M2, behind the optional `pydantic-evals` extra; Python floor raised to 3.11.
 - A reported aggregate with no numeric values under its name is WARN ("cannot be checked"), confirmed.
 - Evaluator id format: `Name(key=repr(value), ...)` with sorted keys; positional rendering when pydantic-evals drops the field name.
+
+## Resolved (SPEC.md §15, amendment 6, 2026-12-02)
+
+- Coverage on case-scoped evaluators (docs/dogfood.md, finding 2): attachment is measurement presence;
+  `--coverage-scope {eligible,attached}` (default `eligible`); pydantic-evals in-memory reports take the
+  `dataset` and default to `attached`; an attachment-unknown hint on coverage gaps with no measurement.

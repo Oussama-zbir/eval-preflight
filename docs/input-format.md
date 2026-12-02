@@ -46,6 +46,28 @@ name is the file name without its extension.
 | `measurements[].value` | number, bool, string or null | `null` when the evaluator produced nothing. |
 | `measurements[].error` | string or null | Set when the evaluator failed on this case-run. When error is set, value must be null; a measurement with both is rejected. |
 
+## Attachment
+
+Which evaluators ran on which case-run is carried by measurement presence alone; the format has
+no separate field for it ([SPEC.md](../SPEC.md) §15, amendment 6):
+
+| On a case-run, for an evaluator id | Means | `evaluator-coverage` |
+|---|---|---|
+| a measurement with a `value` | attached, produced a result | covered (if finite) |
+| a measurement with an `error` (and `value: null`) | attached, failed | uncovered; also an `evaluator-errors` finding |
+| a measurement with `value: null, error: null` | attached, produced nothing | uncovered |
+| no measurement | not attached, or the source does not record attachment | uncovered under `--coverage-scope eligible`; outside the denominator under `attached` |
+
+If your framework knows that an evaluator was attached to a case and returned nothing, write the
+explicit null: it stays uncovered under both scopes. Leave the measurement out only when the
+evaluator was not attached there (or you cannot tell). Under the default scope, an uncovered
+case-run with no measurement gets the hint "the report does not record whether it was attached
+there" ([checks](checks.md#2-evaluator-coverage)).
+
+```json
+{"case_id": "c2", "measurements": [{"evaluator_id": "Judge(rubric='strict')", "display_name": "Judge", "kind": "score", "value": null, "error": null}]}
+```
+
 A run that breaks either evaluator-id rule is rejected (exit 2), not checked: two measurements
 with one id in a case-run would be pooled like repeats, and an id with two kinds has no single
 correct verdict ([SPEC.md](../SPEC.md) §15, amendment 4). Two ids sharing a display name are
@@ -118,7 +140,7 @@ result.raise_if_failed()
 ```
 
 Needs the optional extra: `pip install 'eval-preflight[pydantic-evals]'` (Python ≥ 3.11, tested
-with pydantic-evals 2.61.0). The JSON path above never imports pydantic-evals.
+with pydantic-evals 2.61.0; the dataset-aware tests also pass on 2.71.0). The JSON path above never imports pydantic-evals.
 
 The adapter reads the same fields from the report's attributes, so cases, measurements and ids
 are identical to loading the report's JSON dump (tested for every golden scenario). Inputs and
@@ -131,6 +153,57 @@ outputs are never serialized. Two things only the live report knows are added:
 
 `--format auto` picks this adapter for a JSON object that has `cases` and `failures` lists and no
 `"source": "generic"`.
+
+`load(report)` accepts the in-memory report too and returns the same `EvalRun` as
+`from_pydantic_evals(report)`; given a path it reads a file exactly as before.
+
+## Dataset-aware loading
+
+A report records results, not which evaluators were attached to which case. Its `ReportCase`
+fields in pydantic-evals 2.71.0 are `name`, `inputs`, `metadata`, `expected_output`, `output`,
+`metrics`, `attributes`, `scores`, `labels`, `assertions`, `task_duration`, `total_duration`,
+`source_case_name`, `trace_id`, `span_id` and `evaluator_failures` (checked by introspecting the
+installed package with `dataclasses.fields(ReportCase)`; identical in 2.61.0, and pinned by `tests/test_adapter_pydantic_evals_dataset.py`). An evaluator attached with `Case(evaluators=...)`, or
+one that returned `{}`, leaves nothing in the report on the cases where it has no result.
+
+The Dataset that produced the report has that information:
+
+```python
+from eval_preflight import check_pydantic_evals, from_pydantic_evals, load
+
+report = dataset.evaluate_sync(task)
+check_pydantic_evals(report, dataset=dataset)   # coverage scope defaults to "attached"
+run = load(report, dataset=dataset)             # same as from_pydantic_evals(report, dataset=dataset)
+```
+
+What the adapter does with it (`tests/test_adapter_pydantic_evals_dataset.py`):
+
+- **Case matching.** Each dataset case is reported as `case.name`, or `Case {i}` (1-based
+  position) when it has no name, as pydantic-evals does in `Dataset._build_tasks_to_run`. Repeats
+  match through `source_case_name`, so every repeat of a case gets the same attachment. The
+  report's cases (including failed tasks) must be exactly the dataset's cases, every result and
+  failure must come from an evaluator attached to its case, and no two names may collide (an
+  unnamed second case and a case named `Case 2`); otherwise `LoadError`.
+- **Attached evaluators** are `case.evaluators` plus `dataset.evaluators`, which is what
+  pydantic-evals runs. Report evaluators are not per-case and are ignored.
+- **Ids** come from `evaluator.as_spec()`, the same `EvaluatorSpec` pydantic-evals writes as each
+  result's `source`, rendered by the same function as the JSON path.
+- **Explicit nulls.** An attached evaluator with neither a result nor a failure on a case-run
+  (it returned `{}`) gets a measurement with `value: null, error: null`, filed under
+  `evaluator_id(spec, evaluator.get_default_evaluation_name())`: the id its failures get, and its
+  results too when it returns a scalar. Its named outputs are not known for that case-run, so no
+  output key is invented. Its `kind` is taken from the same id elsewhere in the run, else `score`.
+  Results and errors are kept as they are; failed tasks get no nulls.
+- **Identity rules** ([SPEC.md](../SPEC.md) §15, amendments 4 and 5) still apply. Two evaluators
+  with the same id attached to one case are rejected even when both returned `{}`, since which
+  one produced a result could not be told apart.
+- **Provenance.** The run is marked as dataset-aware outside the data model: `EvalRun` gains no
+  field, and `model_dump()` and the JSON output are unchanged. A run rebuilt from its JSON, or
+  saved in the generic format, is no longer dataset-aware and defaults to `eligible`; its explicit
+  nulls are kept.
+
+`dataset=` is refused (`TypeError`) with a file path: a JSON report is loaded exactly as before.
+To check a JSON report against its dataset, load the report in memory.
 
 # promptfoo export (JSON)
 
