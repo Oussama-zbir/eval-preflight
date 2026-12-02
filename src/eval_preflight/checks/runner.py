@@ -19,6 +19,7 @@ from eval_preflight.model import EvalRun
 from eval_preflight.report import CheckResult
 
 if TYPE_CHECKING:
+    from pydantic_evals import Dataset
     from pydantic_evals.reporting import EvaluationReport
 
 
@@ -83,11 +84,14 @@ def check_pydantic_evals(
     config: CheckConfig | None = None,
     *,
     baseline: EvaluationReport[Any, Any, Any] | EvalRun | None = None,
+    dataset: Dataset[Any, Any, Any] | None = None,
 ) -> CheckResult:
     """Check an in-memory pydantic-evals report; reported aggregates come from averages().
 
-    baseline may be another report or an already loaded EvalRun (e.g. from load()).
+    With the Dataset that produced the report, attachment is known and coverage defaults
+    to the "attached" scope. baseline may be another report or an already loaded EvalRun;
+    for a dataset-aware baseline pass load(baseline_report, dataset=baseline_dataset).
     """
     if baseline is not None and not isinstance(baseline, EvalRun):
         baseline = from_pydantic_evals(baseline)
-    return check(from_pydantic_evals(report), config, baseline=baseline)
+    return check(from_pydantic_evals(report, dataset=dataset), config, baseline=baseline)
