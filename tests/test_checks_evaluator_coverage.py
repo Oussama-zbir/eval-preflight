@@ -6,6 +6,12 @@ import pytest
 from eval_preflight import CheckConfig, EvalRun, Finding, check
 from tests.builders import case, m, run
 
+# SPEC §15, amendment 6: appended when an uncovered case-run has no measurement at all.
+UNKNOWN = (
+    "; the report does not record whether it was attached there — pass the dataset or use "
+    "--coverage-scope attached if this evaluator is case-scoped"
+)
+
 
 def findings(result_run: EvalRun, **config: Any) -> dict[str, Finding]:
     found = check(result_run, CheckConfig(**config)).by_check("evaluator-coverage")
@@ -31,7 +37,7 @@ def test_missing_value_fails_and_lists_uncovered_case_runs() -> None:
     )
     finding = result["flaky"]
     assert finding.severity == "FAIL"
-    assert finding.message == "flaky scored 1/4 case-runs (25%)"
+    assert finding.message == "flaky scored 1/4 case-runs (25%)" + UNKNOWN
     assert finding.details["covered"] == 1
     assert finding.details["eligible"] == 4
     assert finding.details["uncovered_case_runs"] == ["c2", "c3", "c4"]
@@ -45,7 +51,7 @@ def test_one_finding_per_evaluator_id_not_per_display_name() -> None:
         )
     )
     assert set(result) == {"strict", "lenient"}
-    assert result["strict"].message == "strict scored 1/2 case-runs (50%)"
+    assert result["strict"].message == "strict scored 1/2 case-runs (50%)" + UNKNOWN
     assert result["lenient"].severity == "PASS"
 
 
@@ -68,18 +74,18 @@ def test_coverage_just_below_threshold_fails() -> None:
 def test_near_complete_coverage_is_not_rounded_up_to_100_percent() -> None:
     cases = [case(f"c{i}", m("e", 1.0)) for i in range(999)] + [case("c999")]
     result = findings(run(*cases))
-    assert result["e"].message == "e scored 999/1000 case-runs (99.9%)"
+    assert result["e"].message == "e scored 999/1000 case-runs (99.9%)" + UNKNOWN
 
 
 def test_tiny_nonzero_coverage_is_not_rounded_down_to_zero() -> None:
     cases = [case("c0", m("e", 1.0))] + [case(f"c{i}") for i in range(1, 2000)]
     result = findings(run(*cases))
-    assert result["e"].message == "e scored 1/2000 case-runs (<0.1%)"
+    assert result["e"].message == "e scored 1/2000 case-runs (<0.1%)" + UNKNOWN
 
 
 def test_zero_coverage_reads_zero_percent() -> None:
     result = findings(run(case("c1", m("e", None, error="x")), case("c2")))
-    assert result["e"].message == "e scored 0/2 case-runs (0%)"
+    assert result["e"].message == "e scored 0/2 case-runs (0%)" + UNKNOWN
 
 
 def test_false_and_zero_count_as_coverage() -> None:

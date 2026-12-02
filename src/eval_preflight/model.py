@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
 
 Kind = Literal["score", "assertion", "label"]
 
@@ -42,6 +42,12 @@ class EvalRun(_Model):
     source_version: str | None = None
     cases: list[CaseResult]
     reported_aggregates: dict[str, float] | None = None
+
+    # SPEC §15, amendment 6: True when the adapter knew which evaluators were attached to
+    # each case-run (pydantic-evals with its Dataset), so an absent measurement means "not
+    # attached" rather than "unknown". Provenance, not data: a private attribute is not
+    # part of the schema, model_dump() or JSON, and a reloaded run is not dataset-aware.
+    _attachment_known: bool = PrivateAttr(default=False)
 
     @model_validator(mode="after")
     def _case_runs_are_unique(self) -> EvalRun:

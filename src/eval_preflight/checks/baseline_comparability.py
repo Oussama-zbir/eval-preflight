@@ -4,6 +4,9 @@ A score that moved between two runs means little if the runs measured different
 cases, different evaluators, different repeat counts, or if the candidate simply
 has less evidence. Differences in what was measured WARN (FAIL with
 require_same_cases); lower coverage for an evaluator always FAILs.
+
+Both runs' coverage uses one scope, so the two fractions share a definition of the
+denominator (SPEC §15, amendment 6).
 """
 
 from __future__ import annotations
@@ -11,7 +14,14 @@ from __future__ import annotations
 from collections import Counter
 from typing import Any
 
-from eval_preflight.checks._common import covers, eligible, evaluator_ids, listed, pct
+from eval_preflight.checks._common import (
+    CoverageScope,
+    covers,
+    denominator,
+    evaluator_ids,
+    listed,
+    pct,
+)
 from eval_preflight.model import EvalRun
 from eval_preflight.report import Finding, Severity
 
@@ -29,8 +39,8 @@ def _difference(label: str, candidate: list[str], baseline: list[str]) -> tuple[
     return message, {"added": added, "removed": removed}
 
 
-def _coverage(run: EvalRun, evaluator_id: str) -> tuple[int, int]:
-    cases = eligible(run)
+def _coverage(run: EvalRun, evaluator_id: str, scope: CoverageScope) -> tuple[int, int]:
+    cases = denominator(run, evaluator_id, scope)
     return sum(covers(c, evaluator_id) for c in cases), len(cases)
 
 
@@ -39,7 +49,11 @@ def _fraction(n: int, total: int) -> str:
 
 
 def check_baseline_comparability(
-    run: EvalRun, baseline: EvalRun, *, require_same_cases: bool
+    run: EvalRun,
+    baseline: EvalRun,
+    *,
+    require_same_cases: bool,
+    scope: CoverageScope = "eligible",
 ) -> list[Finding]:
     findings = []
     set_severity: Severity = "FAIL" if require_same_cases else "WARN"
@@ -65,8 +79,8 @@ def check_baseline_comparability(
 
     shared = [i for i in ids if i in set(baseline_ids)]
     for evaluator_id in shared:
-        n, total = _coverage(run, evaluator_id)
-        base_n, base_total = _coverage(baseline, evaluator_id)
+        n, total = _coverage(run, evaluator_id, scope)
+        base_n, base_total = _coverage(baseline, evaluator_id, scope)
         # Exact fractions: n/total < base_n/base_total. A candidate with no eligible
         # case-runs has coverage 0.
         candidate_rate = (n, total) if total else (0, 1)
@@ -86,6 +100,7 @@ def check_baseline_comparability(
                         "baseline_eligible": base_total,
                         "covered": n,
                         "eligible": total,
+                        "coverage_scope": scope,
                     },
                 )
             )

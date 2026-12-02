@@ -126,5 +126,9 @@ def test_case_scoped_evaluator_fails_coverage_although_nothing_was_lost() -> Non
     coverage = {f.details["evaluator_id"]: f for f in result.by_check("evaluator-coverage")}
     assert coverage["Equals('x')"].severity == "PASS"
     assert coverage["IsInstance('str')"].severity == "FAIL"
-    assert coverage["IsInstance('str')"].message == "IsInstance('str') scored 1/4 case-runs (25%)"
+    assert coverage["IsInstance('str')"].message == (
+        "IsInstance('str') scored 1/4 case-runs (25%); the report does not record whether it "
+        "was attached there — pass the dataset or use --coverage-scope attached if this "
+        "evaluator is case-scoped"
+    )
     assert {f.severity for f in result.by_check("evaluator-errors")} == {"PASS"}

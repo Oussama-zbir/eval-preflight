@@ -1,13 +1,16 @@
-"""Helpers shared by the checks: case-run labels, eligibility, rates."""
+"""Helpers shared by the checks: case-run labels, eligibility, coverage, rates."""
 
 from __future__ import annotations
 
 import math
 from collections.abc import Iterable
+from typing import Literal
 
 from eval_preflight.model import CaseResult, EvalRun, Measurement
 
 MAX_LISTED = 5
+
+CoverageScope = Literal["eligible", "attached"]
 
 
 def labeller(run: EvalRun) -> dict[tuple[str, int], str]:
@@ -46,6 +49,27 @@ def has_value(m: Measurement) -> bool:
 def covers(case: CaseResult, evaluator_id: str) -> bool:
     """The evaluator produced a usable value on this case-run (checks 2 and 7)."""
     return any(m.evaluator.id == evaluator_id and has_value(m) for m in case.measurements)
+
+
+def measures(case: CaseResult, evaluator_id: str) -> bool:
+    """The case-run has any measurement for the evaluator: a value, an error or an explicit
+    null. That is what "attached" means in the data model (SPEC §15, amendment 6)."""
+    return any(m.evaluator.id == evaluator_id for m in case.measurements)
+
+
+def attachment_known(run: EvalRun) -> bool:
+    """The adapter recorded attachment (pydantic-evals with its Dataset): an absent
+    measurement then means "not attached", not "unknown"."""
+    return run._attachment_known
+
+
+def denominator(run: EvalRun, evaluator_id: str, scope: CoverageScope) -> list[CaseResult]:
+    """Coverage denominator: eligible case-runs, or under "attached" only the eligible
+    case-runs that carry a measurement for the evaluator (SPEC §15, amendment 6)."""
+    cases = eligible(run)
+    if scope == "attached":
+        return [c for c in cases if measures(c, evaluator_id)]
+    return cases
 
 
 def pct(n: int, total: int) -> str:

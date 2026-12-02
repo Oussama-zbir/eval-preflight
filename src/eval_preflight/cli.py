@@ -81,6 +81,14 @@ def _parser() -> argparse.ArgumentParser:
         help="fail an evaluator below this coverage (default: 1.0)",
     )
     run.add_argument(
+        "--coverage-scope",
+        choices=("eligible", "attached"),
+        default=None,
+        help="coverage denominator: every case-run whose task did not fail (eligible, "
+        "default), or only those with a measurement for the evaluator, including errors "
+        "and explicit nulls (attached)",
+    )
+    run.add_argument(
         "--max-evaluator-error-rate",
         type=_rate,
         default=0.0,
@@ -141,7 +149,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"eval-preflight: error: baseline: {exc}", file=sys.stderr)
             return 2
 
+    # Passed only when given, so CheckConfig can tell an explicit scope from the default.
+    scope = {} if args.coverage_scope is None else {"coverage_scope": args.coverage_scope}
     config = CheckConfig(
+        **scope,
         min_coverage=args.min_coverage,
         max_evaluator_error_rate=args.max_evaluator_error_rate,
         max_task_failure_rate=args.max_task_failure_rate,

@@ -101,7 +101,10 @@ def test_c_repeat_divergence() -> None:
     coverage = by_evaluator(result.by_check("evaluator-coverage"))
     assert list(coverage) == outputs
     assert all(f.severity == "FAIL" for f in coverage.values())
-    assert {f.message.split(" scored ")[1] for f in coverage.values()} == {"2/4 case-runs (50%)"}
+    assert {f.message.split(" scored ")[1] for f in coverage.values()} == {
+        "2/4 case-runs (50%); the report does not record whether it was attached there — "
+        "pass the dataset or use --coverage-scope attached if this evaluator is case-scoped"
+    }
 
     assert [f.severity for f in result.by_check("name-collision")] == ["PASS"]
     assert [f.severity for f in result.by_check("task-failures")] == ["PASS"]

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from eval_preflight.adapters.pydantic_evals import from_pydantic_evals
+from eval_preflight.checks._common import CoverageScope, attachment_known
 from eval_preflight.checks.aggregation_consistency import check_aggregation_consistency
 from eval_preflight.checks.baseline_comparability import check_baseline_comparability
 from eval_preflight.checks.constant_output import check_constant_output
@@ -33,6 +34,18 @@ class CheckConfig(BaseModel):
     strict_aggregation: bool = False
     min_cases_for_constant: int = Field(default=5, ge=2)
     require_same_cases: bool = False
+    # Denominator of evaluator-coverage and of baseline coverage (SPEC §15, amendment 6).
+    # When left unset, a dataset-aware run uses "attached"; set it to force either scope.
+    coverage_scope: CoverageScope = "eligible"
+
+    def effective_coverage_scope(self, *runs: EvalRun) -> CoverageScope:
+        """The scope set explicitly, else "attached" when every run is dataset-aware,
+        else "eligible". With a baseline, both runs get the same scope."""
+        if "coverage_scope" in self.model_fields_set:
+            return self.coverage_scope
+        if runs and all(attachment_known(r) for r in runs):
+            return "attached"
+        return "eligible"
 
 
 def check(
@@ -42,7 +55,12 @@ def check(
     config = config or CheckConfig()
     findings = [
         *check_task_failures(run, max_rate=config.max_task_failure_rate),
-        *check_evaluator_coverage(run, min_coverage=config.min_coverage),
+        *check_evaluator_coverage(
+            run,
+            min_coverage=config.min_coverage,
+            scope=config.effective_coverage_scope(run),
+            attachment_known=attachment_known(run),
+        ),
         *check_evaluator_errors(run, max_rate=config.max_evaluator_error_rate),
         *check_name_collision(run),
         *check_aggregation_consistency(
@@ -52,7 +70,10 @@ def check(
     ]
     if baseline is not None:
         findings += check_baseline_comparability(
-            run, baseline, require_same_cases=config.require_same_cases
+            run,
+            baseline,
+            require_same_cases=config.require_same_cases,
+            scope=config.effective_coverage_scope(run, baseline),
         )
     return CheckResult(run=run, findings=findings, baseline=baseline)
 

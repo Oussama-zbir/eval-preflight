@@ -89,6 +89,7 @@ def test_coverage_drop_fails_with_both_fractions() -> None:
         "baseline_eligible": 4,
         "covered": 2,
         "eligible": 3,
+        "coverage_scope": "eligible",
     }
     assert "coverage:f" not in found
 
