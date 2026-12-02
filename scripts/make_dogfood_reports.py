@@ -4,7 +4,11 @@
 #   "pydantic-evals==2.66.0",
 #   "pydantic-ai-slim[openai]==2.66.0",
 #   "opentelemetry-sdk>=1.30",
+#   "eval-preflight",
 # ]
+#
+# [tool.uv.sources]
+# eval-preflight = { path = ".." }
 # ///
 """Run two public pydantic-evals examples and save their reports for dogfooding (SPEC.md §11 M5).
 
@@ -26,6 +30,14 @@ Run with `make dogfood` (equivalently `uv run --no-project scripts/make_dogfood_
 Reports are written like scripts/make_fixtures.py writes fixtures, with the same
 normalisation (stack traces, durations). Never hand-edit the output; change this script
 and rerun.
+
+Each example is also converted with its original Dataset by eval-preflight's public API,
+`from_pydantic_evals(report, dataset=dataset)` (SPEC.md §15, amendment 6), installed from
+this checkout. The Dataset cannot be rebuilt in the test suite (the time-range evaluators
+live in the downloaded wheel), so the resulting EvalRun is written in the generic format
+to `<name>.with_dataset.json`. It records the explicit null measurements the dataset
+implies; a generic file does not carry the dataset-aware default scope, so tests pass
+`coverage_scope="attached"` to it explicitly.
 """
 
 from __future__ import annotations
@@ -58,6 +70,8 @@ from pydantic_evals import Case, Dataset
 from pydantic_evals.evaluators import Contains, EqualsExpected, IsInstance, MaxDuration
 from pydantic_evals.evaluators.llm_as_a_judge import set_default_judge_model
 from pydantic_evals.reporting import EvaluationReport
+
+from eval_preflight import EvalRun, from_pydantic_evals
 
 OUT = Path(__file__).resolve().parent.parent / "tests" / "fixtures" / "dogfood"
 STACKTRACE = "<removed by scripts/make_dogfood_reports.py>"
@@ -105,8 +119,9 @@ def title_case_dataset() -> Dataset[str, str, Any]:
     )
 
 
-def run_title_case() -> EvaluationReport[Any, Any, Any]:
-    return title_case_dataset().evaluate_sync(to_title_case, progress=False, max_concurrency=1)
+def run_title_case() -> tuple[EvaluationReport[Any, Any, Any], Dataset[Any, Any, Any]]:
+    dataset = title_case_dataset()
+    return dataset.evaluate_sync(to_title_case, progress=False, max_concurrency=1), dataset
 
 
 # --- Example 2: pydantic_ai_examples.evals time-range agent --------------------------
@@ -123,7 +138,9 @@ def fetch_examples_wheel(directory: Path) -> Path:
     return path
 
 
-def run_time_range(wheel: Path) -> EvaluationReport[Any, Any, Any]:
+def run_time_range(
+    wheel: Path,
+) -> tuple[EvaluationReport[Any, Any, Any], Dataset[Any, Any, Any]]:
     # The example's AgentCalledTool evaluator reads the span tree, which needs a tracer
     # provider (the example calls logfire.configure for this).
     trace.set_tracer_provider(TracerProvider())
@@ -171,7 +188,8 @@ def run_time_range(wheel: Path) -> EvaluationReport[Any, Any, Any]:
 
     set_default_judge_model(FunctionModel(passing_judge))
     with time_range_agent.override(model=FunctionModel(perfect_model)):
-        return dataset.evaluate_sync(infer_time_range, progress=False, max_concurrency=1)
+        report = dataset.evaluate_sync(infer_time_range, progress=False, max_concurrency=1)
+    return report, dataset
 
 
 # --- Output ---------------------------------------------------------------------------
@@ -191,11 +209,44 @@ def normalise(node: Any) -> Any:
     return node
 
 
-def write(name: str, report: EvaluationReport[Any, Any, Any]) -> None:
-    document = normalise(json.loads(TypeAdapter(EvaluationReport).dump_json(report, by_alias=True)))
-    path = OUT / f"{name}.json"
+def generic(run: EvalRun) -> dict[str, Any]:
+    """An EvalRun in the generic input format (docs/input-format.md)."""
+    return {
+        "name": run.name,
+        "source": "generic",
+        "cases": [
+            {
+                "case_id": case.case_id,
+                "run_index": case.run_index,
+                "task_error": case.task_error,
+                "measurements": [
+                    {
+                        "evaluator_id": m.evaluator.id,
+                        "display_name": m.evaluator.display_name,
+                        "kind": m.evaluator.kind,
+                        "value": m.value,
+                        "error": m.error,
+                    }
+                    for m in case.measurements
+                ],
+            }
+            for case in run.cases
+        ],
+    }
+
+
+def save(path: Path, document: Any) -> None:
     path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
     print(f"wrote {path.relative_to(OUT.parent.parent.parent)}")
+
+
+def write(
+    name: str, example: tuple[EvaluationReport[Any, Any, Any], Dataset[Any, Any, Any]]
+) -> None:
+    report, dataset = example
+    document = normalise(json.loads(TypeAdapter(EvaluationReport).dump_json(report, by_alias=True)))
+    save(OUT / f"{name}.json", document)
+    save(OUT / f"{name}.with_dataset.json", generic(from_pydantic_evals(report, dataset=dataset)))
 
 
 def main() -> None:

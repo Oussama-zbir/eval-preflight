@@ -1,0 +1,286 @@
+{
+  "name": "title_case_validation",
+  "source": "generic",
+  "cases": [
+    {
+      "case_id": "basic_lowercase",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('str')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "EqualsExpected()",
+          "display_name": "EqualsExpected",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "Contains(evaluation_name='has_capitals', value='H')[has_capitals]",
+          "display_name": "has_capitals",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "MaxDuration(0.001)",
+          "display_name": "MaxDuration",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "basic_uppercase",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('str')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "EqualsExpected()",
+          "display_name": "EqualsExpected",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "Contains(evaluation_name='has_capitals', value='H')[has_capitals]",
+          "display_name": "has_capitals",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "MaxDuration(0.001)",
+          "display_name": "MaxDuration",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "mixed_case",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('str')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "EqualsExpected()",
+          "display_name": "EqualsExpected",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "Contains(evaluation_name='has_capitals', value='H')[has_capitals]",
+          "display_name": "has_capitals",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "MaxDuration(0.001)",
+          "display_name": "MaxDuration",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "empty_string",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('str')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "EqualsExpected()",
+          "display_name": "EqualsExpected",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "Contains(evaluation_name='has_capitals', value='H')[has_capitals]",
+          "display_name": "has_capitals",
+          "kind": "assertion",
+          "value": false,
+          "error": null
+        },
+        {
+          "evaluator_id": "MaxDuration(0.001)",
+          "display_name": "MaxDuration",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "single_word",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('str')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "EqualsExpected()",
+          "display_name": "EqualsExpected",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "Contains(evaluation_name='has_capitals', value='H')[has_capitals]",
+          "display_name": "has_capitals",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "MaxDuration(0.001)",
+          "display_name": "MaxDuration",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "with_punctuation",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('str')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "EqualsExpected()",
+          "display_name": "EqualsExpected",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "Contains(evaluation_name='has_capitals', value='H')[has_capitals]",
+          "display_name": "has_capitals",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "MaxDuration(0.001)",
+          "display_name": "MaxDuration",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "with_numbers",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('str')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "EqualsExpected()",
+          "display_name": "EqualsExpected",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "Contains(evaluation_name='has_capitals', value='H')[has_capitals]",
+          "display_name": "has_capitals",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "MaxDuration(0.001)",
+          "display_name": "MaxDuration",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "apostrophes",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('str')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "EqualsExpected()",
+          "display_name": "EqualsExpected",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "Contains(evaluation_name='has_capitals', value='H')[has_capitals]",
+          "display_name": "has_capitals",
+          "kind": "assertion",
+          "value": false,
+          "error": null
+        },
+        {
+          "evaluator_id": "MaxDuration(0.001)",
+          "display_name": "MaxDuration",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        }
+      ]
+    }
+  ]
+}

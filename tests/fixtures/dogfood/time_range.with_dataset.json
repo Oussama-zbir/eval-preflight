@@ -1,0 +1,419 @@
+{
+  "name": "time_range_v2",
+  "source": "generic",
+  "cases": [
+    {
+      "case_id": "Single day mention",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('TimeRangeBuilderSuccess')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "LLMJudge('Ensure the explanation or error_message fields are truly appropriate for user display, in a second-person or friendly style.')",
+          "display_name": "LLMJudge",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "ValidateTimeRange()[window_is_not_too_long]",
+          "display_name": "window_is_not_too_long",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "ValidateTimeRange()[window_is_not_in_the_future]",
+          "display_name": "window_is_not_in_the_future",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "UserMessageIsConcise()",
+          "display_name": "UserMessageIsConcise",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "Ambiguous mention",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('TimeRangeBuilderSuccess')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "LLMJudge('We want to interpret conflicting references by default to the more recent timeframe; confirm the explanation addresses ignoring early May.')",
+          "display_name": "LLMJudge",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "LLMJudge('Ensure the explanation or error_message fields are truly appropriate for user display, in a second-person or friendly style.')",
+          "display_name": "LLMJudge_2",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "ValidateTimeRange()[window_is_not_too_long]",
+          "display_name": "window_is_not_too_long",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "ValidateTimeRange()[window_is_not_in_the_future]",
+          "display_name": "window_is_not_in_the_future",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "UserMessageIsConcise()",
+          "display_name": "UserMessageIsConcise",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "Single datetime mention",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('TimeRangeBuilderSuccess')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "LLMJudge('Ensure the explanation or error_message fields are truly appropriate for user display, in a second-person or friendly style.')",
+          "display_name": "LLMJudge",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "ValidateTimeRange()[window_is_not_too_long]",
+          "display_name": "window_is_not_too_long",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "ValidateTimeRange()[window_is_not_in_the_future]",
+          "display_name": "window_is_not_in_the_future",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "UserMessageIsConcise()",
+          "display_name": "UserMessageIsConcise",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "Relative mention without date",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('TimeRangeBuilderSuccess')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "AgentCalledTool(agent_name='time_range_agent', tool_name='get_current_time')",
+          "display_name": "AgentCalledTool",
+          "kind": "assertion",
+          "value": false,
+          "error": null
+        },
+        {
+          "evaluator_id": "LLMJudge('Ensure the explanation or error_message fields are truly appropriate for user display, in a second-person or friendly style.')",
+          "display_name": "LLMJudge",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "ValidateTimeRange()[window_is_not_too_long]",
+          "display_name": "window_is_not_too_long",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "ValidateTimeRange()[window_is_not_in_the_future]",
+          "display_name": "window_is_not_in_the_future",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "UserMessageIsConcise()",
+          "display_name": "UserMessageIsConcise",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "Impossible range",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('TimeRangeBuilderError')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "LLMJudge('Ensure the explanation or error_message fields are truly appropriate for user display, in a second-person or friendly style.')",
+          "display_name": "LLMJudge",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "UserMessageIsConcise()",
+          "display_name": "UserMessageIsConcise",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "ValidateTimeRange()",
+          "display_name": "ValidateTimeRange",
+          "kind": "score",
+          "value": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "No mention",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('TimeRangeBuilderError')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "LLMJudge('Ensure the explanation or error_message fields are truly appropriate for user display, in a second-person or friendly style.')",
+          "display_name": "LLMJudge",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "UserMessageIsConcise()",
+          "display_name": "UserMessageIsConcise",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "ValidateTimeRange()",
+          "display_name": "ValidateTimeRange",
+          "kind": "score",
+          "value": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "Ambiguous elliptical mention",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('TimeRangeBuilderSuccess')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "LLMJudge('Ensure the explanation or error_message fields are truly appropriate for user display, in a second-person or friendly style.')",
+          "display_name": "LLMJudge",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "ValidateTimeRange()[window_is_not_too_long]",
+          "display_name": "window_is_not_too_long",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "ValidateTimeRange()[window_is_not_in_the_future]",
+          "display_name": "window_is_not_in_the_future",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "UserMessageIsConcise()",
+          "display_name": "UserMessageIsConcise",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "Far future mention",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('TimeRangeBuilderSuccess')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "LLMJudge('Ensure the explanation or error_message fields are truly appropriate for user display, in a second-person or friendly style.')",
+          "display_name": "LLMJudge",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "ValidateTimeRange()[window_is_not_too_long]",
+          "display_name": "window_is_not_too_long",
+          "kind": "assertion",
+          "value": false,
+          "error": null
+        },
+        {
+          "evaluator_id": "ValidateTimeRange()[window_is_not_in_the_future]",
+          "display_name": "window_is_not_in_the_future",
+          "kind": "assertion",
+          "value": false,
+          "error": null
+        },
+        {
+          "evaluator_id": "UserMessageIsConcise()",
+          "display_name": "UserMessageIsConcise",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "Confusing relative references",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('TimeRangeBuilderError')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "LLMJudge('Ensure the explanation or error_message fields are truly appropriate for user display, in a second-person or friendly style.')",
+          "display_name": "LLMJudge",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "UserMessageIsConcise()",
+          "display_name": "UserMessageIsConcise",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "ValidateTimeRange()",
+          "display_name": "ValidateTimeRange",
+          "kind": "score",
+          "value": null,
+          "error": null
+        }
+      ]
+    },
+    {
+      "case_id": "Range from speech",
+      "run_index": 0,
+      "task_error": null,
+      "measurements": [
+        {
+          "evaluator_id": "IsInstance('TimeRangeBuilderSuccess')",
+          "display_name": "IsInstance",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "LLMJudge('Ensure the explanation or error_message fields are truly appropriate for user display, in a second-person or friendly style.')",
+          "display_name": "LLMJudge",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "ValidateTimeRange()[window_is_not_too_long]",
+          "display_name": "window_is_not_too_long",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        },
+        {
+          "evaluator_id": "ValidateTimeRange()[window_is_not_in_the_future]",
+          "display_name": "window_is_not_in_the_future",
+          "kind": "assertion",
+          "value": false,
+          "error": null
+        },
+        {
+          "evaluator_id": "UserMessageIsConcise()",
+          "display_name": "UserMessageIsConcise",
+          "kind": "assertion",
+          "value": true,
+          "error": null
+        }
+      ]
+    }
+  ]
+}

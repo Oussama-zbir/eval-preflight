@@ -6,10 +6,11 @@ from what eval-preflight actually reports.
 """
 
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from eval_preflight import CheckResult, Finding, check, load
+from eval_preflight import CheckConfig, CheckResult, Finding, check, load
 from eval_preflight.cli import main
 
 DOGFOOD = Path(__file__).parent / "fixtures" / "dogfood"
@@ -26,10 +27,19 @@ AGENT_CALLED_TOOL = "AgentCalledTool(agent_name='time_range_agent', tool_name='g
 ERROR_CASES = ["Impossible range", "No mention", "Confusing relative references"]
 
 
-def run(name: str) -> CheckResult:
+def run(name: str, **config: Any) -> CheckResult:
     loaded = load(DOGFOOD / f"{name}.json")
     assert loaded.source == "pydantic-evals"
-    return check(loaded)
+    return check(loaded, CheckConfig(**config))
+
+
+def run_with_dataset(name: str, **config: Any) -> CheckResult:
+    """The report converted with its original Dataset by scripts/make_dogfood_reports.py,
+    saved in the generic format. A file does not carry the dataset-aware default, so the
+    scope is passed explicitly (SPEC §15, amendment 6)."""
+    loaded = load(DOGFOOD / f"{name}.with_dataset.json")
+    assert loaded.source == "generic"
+    return check(loaded, CheckConfig(**config))
 
 
 def estimator(result: CheckResult, key: str, value: str) -> Finding:
@@ -75,8 +85,14 @@ def test_time_range_case_level_judge_takes_the_dataset_judges_name() -> None:
     assert len(by_kind) == 3
 
 
+UNKNOWN = "; the report does not record whether it was attached there"
+
+
 def test_time_range_coverage_flags_case_scoped_and_empty_dict_evaluators() -> None:
-    coverage = run("time_range").by_check("evaluator-coverage")
+    result = run("time_range")
+    assert [f.severity for f in result.findings].count("FAIL") == 9
+    assert [f.severity for f in result.findings].count("WARN") == 1
+    coverage = result.by_check("evaluator-coverage")
 
     assert severities(coverage) == {
         "IsInstance('TimeRangeBuilderSuccess')": "FAIL",
@@ -92,6 +108,73 @@ def test_time_range_coverage_flags_case_scoped_and_empty_dict_evaluators() -> No
     window = "ValidateTimeRange()[window_is_not_too_long]"
     (finding,) = [f for f in coverage if f.details["evaluator_id"] == window]
     assert finding.details["uncovered_case_runs"] == ERROR_CASES
+    # Every one of the six FAILs is a gap with no error, so attachment is unknown.
+    assert all(UNKNOWN in f.message for f in coverage if f.severity == "FAIL")
+
+
+def test_time_range_attached_scope_clears_every_coverage_fail() -> None:
+    # Without the dataset, "attached" resolves the four case-scoped evaluators and also
+    # the two {} outputs of ValidateTimeRange: a deliberate {} and a lost result look the
+    # same here (the trade-off in docs/checks.md).
+    result = run("time_range", coverage_scope="attached")
+    coverage = result.by_check("evaluator-coverage")
+    assert {f.severity for f in coverage} == {"PASS"}
+    assert [f.severity for f in result.findings].count("FAIL") == 3
+    assert {f.check for f in result.findings if f.severity == "FAIL"} == {"name-collision"}
+    assert [f.severity for f in result.findings].count("WARN") == 1
+
+
+def test_time_range_with_dataset_keeps_only_the_empty_dict_fail() -> None:
+    result = run_with_dataset("time_range", coverage_scope="attached")
+    coverage = {f.details["evaluator_id"]: f for f in result.by_check("evaluator-coverage")}
+    assert {i for i, f in coverage.items() if f.severity == "FAIL"} == {"ValidateTimeRange()"}
+    # The dataset attaches ValidateTimeRange everywhere; it returned {} on the three
+    # error cases, which become explicit nulls under its own id.
+    silent = coverage["ValidateTimeRange()"]
+    assert silent.message == "ValidateTimeRange() scored 0/3 attached case-runs (0%)"
+    assert silent.details["uncovered_case_runs"] == ERROR_CASES
+    assert coverage[MAY_JUDGE].message.startswith(f"{MAY_JUDGE} scored 1/1 attached")
+    assert coverage[AGENT_CALLED_TOOL].details["eligible"] == 1
+    assert coverage["IsInstance('TimeRangeBuilderSuccess')"].details["eligible"] == 7
+    assert coverage["IsInstance('TimeRangeBuilderError')"].details["eligible"] == 3
+    assert coverage["ValidateTimeRange()[window_is_not_too_long]"].details["eligible"] == 7
+    assert [f.severity for f in result.findings].count("FAIL") == 4
+    assert [f.severity for f in result.findings].count("WARN") == 1
+    # The nulls change nothing else: same errors, collisions and estimators.
+    plain = run("time_range")
+    for check_id in ("name-collision", "task-failures", "aggregation-consistency"):
+        assert result.by_check(check_id) == plain.by_check(check_id), check_id
+
+
+def test_time_range_with_dataset_under_eligible() -> None:
+    result = run_with_dataset("time_range", coverage_scope="eligible")
+    failing = {
+        f.details["evaluator_id"]
+        for f in result.by_check("evaluator-coverage")
+        if f.severity == "FAIL"
+    }
+    assert failing == {
+        "IsInstance('TimeRangeBuilderSuccess')",
+        "IsInstance('TimeRangeBuilderError')",
+        "ValidateTimeRange()[window_is_not_too_long]",
+        "ValidateTimeRange()[window_is_not_in_the_future]",
+        AGENT_CALLED_TOOL,
+        MAY_JUDGE,
+        "ValidateTimeRange()",
+    }
+    assert [f.severity for f in result.findings].count("FAIL") == 10
+    assert [f.severity for f in result.findings].count("WARN") == 1
+
+
+def test_title_case_passes_in_every_mode() -> None:
+    for scope in ("eligible", "attached"):
+        assert run("title_case", coverage_scope=scope).verdict == "PASS"
+        assert run_with_dataset("title_case", coverage_scope=scope).verdict == "PASS"
+    # Every title_case evaluator is dataset-wide and produced a value on every case.
+    assert (
+        load(DOGFOOD / "title_case.with_dataset.json").cases
+        == load(DOGFOOD / "title_case.json").cases
+    )
 
 
 def test_time_range_assertion_pass_rate_depends_on_the_estimator() -> None:
@@ -114,6 +197,11 @@ def test_time_range_misses_the_stale_span_query() -> None:
 
 
 @pytest.mark.parametrize(("name", "code"), [("title_case", 0), ("time_range", 1)])
-def test_dogfood_cli_exit_codes(name: str, code: int, capsys: pytest.CaptureFixture[str]) -> None:
-    assert main(["check", str(DOGFOOD / f"{name}.json")]) == code
+@pytest.mark.parametrize(
+    "scope", [[], ["--coverage-scope", "eligible"], ["--coverage-scope", "attached"]]
+)
+def test_dogfood_cli_exit_codes(
+    name: str, code: int, scope: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["check", str(DOGFOOD / f"{name}.json"), *scope]) == code
     capsys.readouterr()
