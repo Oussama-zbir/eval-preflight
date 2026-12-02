@@ -11,7 +11,7 @@ identity is the evaluator **id**, never its display name. When a run has repeats
 labelled `case_id[run_index]`; otherwise just `case_id`.
 
 All seven checks of [SPEC.md](../SPEC.md) §6 are implemented: 1–4 since 0.0.1, 5–6 since
-0.0.2, 7 unreleased. Check 7 runs only with `--baseline`.
+0.0.2, 7 since 0.0.3. Check 7 runs only with `--baseline`.
 
 ## 1. `task-failures`
 

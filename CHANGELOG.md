@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-02
+
+Coverage on case-scoped evaluators ([SPEC.md](SPEC.md) §15, amendment 6): `--coverage-scope`
+and dataset-aware pydantic-evals loading. Default verdicts are unchanged; `evaluator-coverage`
+messages can gain an attachment-unknown hint (see Changed). Also the dogfood results, the
+framework research notes and the launch write-up.
+
 ### Added
 - Coverage scope ([SPEC.md](SPEC.md) §15, amendment 6): `--coverage-scope {eligible,attached}` and
   `CheckConfig(coverage_scope=...)`. `eligible` (default, verdicts unchanged) divides by every
