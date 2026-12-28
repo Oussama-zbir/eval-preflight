@@ -9,16 +9,20 @@ import pytest
 from pydantic_evals import Case, Dataset, increment_eval_metric
 
 from eval_preflight import check, check_pydantic_evals, from_pydantic_evals, load
-from tests.scenarios import SCENARIOS, run_scenario
+from tests.scenarios import SCENARIOS, assert_fixed_name_shift, has_stable_judge_keys, run_scenario
 
 FIXTURES = Path(__file__).parent / "fixtures" / "pydantic_evals"
 
 
 @pytest.mark.parametrize("scenario", SCENARIOS)
 def test_in_memory_matches_the_generated_json(scenario: str) -> None:
-    in_memory = from_pydantic_evals(run_scenario(scenario))
+    report = run_scenario(scenario)
+    in_memory = from_pydantic_evals(report)
     from_json = load(FIXTURES / f"{scenario}.json")
-    assert in_memory.cases == from_json.cases
+    if scenario == "name_shift" and has_stable_judge_keys(report):
+        assert_fixed_name_shift(in_memory)
+    else:
+        assert in_memory.cases == from_json.cases
     assert in_memory.name == from_json.name
     assert in_memory.source == "pydantic-evals"
 
@@ -36,15 +40,21 @@ def test_source_version_and_reported_aggregates_come_from_the_report() -> None:
 
 
 def test_name_shift_aggregates_hide_the_shift_but_checks_do_not() -> None:
-    run = from_pydantic_evals(run_scenario("name_shift"))
-    # pydantic-evals reports "Judge" as strict on c1 averaged with lenient on c2..c4.
-    assert run.reported_aggregates == {"Judge": 0.75, "Judge_2": 1.0}
+    report = run_scenario("name_shift")
+    run = from_pydantic_evals(report)
+    fixed = has_stable_judge_keys(report)
+    if fixed:
+        assert_fixed_name_shift(run)
+    else:
+        # Strict on c1 averaged with lenient on c2..c4.
+        assert run.reported_aggregates == {"Judge": 0.75, "Judge_2": 1.0}
     result = check(run)
     reproduced = [
         f for f in result.by_check("aggregation-consistency") if "reported_key" in f.details
     ]
     assert {f.severity for f in reproduced} == {"PASS"}
-    assert {f.severity for f in result.by_check("name-collision")} == {"FAIL"}
+    if not fixed:
+        assert {f.severity for f in result.by_check("name-collision")} == {"FAIL"}
 
 
 def test_metrics_are_reported_but_cannot_be_checked() -> None:

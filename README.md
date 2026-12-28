@@ -13,10 +13,12 @@ An LLM judge scores 1 case out of 4 and raises on the other 3. pydantic-evals re
 ([pydantic/pydantic-ai#7928](https://github.com/pydantic/pydantic-ai/issues/7928)). A `score >= 0.8`
 gate passes on evidence that mostly does not exist.
 
-Two evaluators share a default name and one fails on a case: the survivor's score is filed under the
-failed one's name for that case
+In pydantic-evals through 2.84.0, when two evaluators share a default name and one fails,
+the survivor's score can be filed under the failed evaluator's name
 ([pydantic/pydantic-ai#10636](https://github.com/pydantic/pydantic-ai/issues/10636)). The headline
-`Judge` average mixes two different rubrics.
+`Judge` average mixes two different rubrics. Upstream fixed this in
+[#20422](https://github.com/pydantic/pydantic-ai/pull/20422). Reports saved before the fix
+still contain the mixed scores.
 
 Neither run raised. Both produce a clean-looking table. eval-preflight reads the raw per-case results
 and answers one question before anyone acts on the number: *can these numbers be trusted as a

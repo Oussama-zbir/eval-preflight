@@ -55,6 +55,9 @@ library; there is no CLI, so the gate is whatever the user asserts on the report
 4. **Same name.** Duplicates get `_2`, `_3` suffixes per case, counting only evaluators that
    succeeded on that case, so a value can be filed under another evaluator's name
    ([pydantic/pydantic-ai#10636](https://github.com/pydantic/pydantic-ai/issues/10636)).
+   This affects pydantic-evals through 2.84.0. With the upstream fix in
+   [#20422](https://github.com/pydantic/pydantic-ai/pull/20422), the lenient score remains
+   under `Judge_2` on c2–c4 and the `Judge` average is 0.0.
    Fixture: [`name_shift.json`](../tests/fixtures/pydantic_evals/name_shift.json).
 
 Also verified: with `repeat`, the single-run average and `averages()` use different estimators
@@ -531,7 +534,7 @@ report's `averages()` exactly.
    same attributes again, with no evaluator span at all on c2-c4. The child spans therefore tell
    the three apart, which the saved report cannot ([dogfood.md, finding 2](dogfood.md)), but only
    for a reader that walks the trace tree.
-4. **Same name.** The suffixing of pydantic-evals happens before export, so the spans carry the
+4. **Same name.** In the tested version, pydantic-evals assigns suffixes before export, so the spans carry the
    same names as the report, including the shift from
    [pydantic/pydantic-ai#10636](https://github.com/pydantic/pydantic-ai/issues/10636): when the
    strict `Judge` raises on c2-c4, the lenient one's 1.0 is filed as `Judge` on those cases, and the

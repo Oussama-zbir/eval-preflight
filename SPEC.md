@@ -29,11 +29,13 @@ These failure modes were found in real, widely used tools during October 2026:
 - **Partial coverage inflates the score.** In pydantic-evals, an LLM judge that scores 1 case of 4 and raises
   on the rest produces an `Averages` row and `report.averages()` identical to a judge that scored all 4
   (pydantic/pydantic-ai#7928). A threshold check passes on evidence that does not exist.
-- **Scores filed under the wrong evaluator.** In pydantic-evals, two evaluators with the same default name are
+- **Scores filed under the wrong evaluator.** In pydantic-evals through 2.84.0, evaluators with the same default name are
   disambiguated with `_2`, `_3` suffixes *per case*, counting only evaluators that succeeded. When the first one
   fails on a case, the second one's value is stored under the first one's name
   (pydantic/pydantic-ai#10636). `averages().scores == {'Judge': 0.75, 'Judge_2': 1.0}` where the real strict
-  judge scored 0.0.
+  judge scored 0.0. Upstream fixed this in [#20422](https://github.com/pydantic/pydantic-ai/pull/20422).
+  Scenario B retains the 2.61.0 report. With the fix, the lenient score stays under `Judge_2`,
+  name-collision passes and the strict judge still fails coverage (1/4) and errors (3/4).
 - **The headline number changes with `repeat`.** For a fully deterministic task with no errors
   (case `a`: 1 passing assertion; case `b`: 3 failing), pydantic-evals reports an assertion pass rate of 0.25
   with `repeat=1` and 0.5 with `repeat=2`, while the baseline-diff view of the *same* `repeat=2` report shows
@@ -341,7 +343,7 @@ from the README and from the CLI's FAIL output footer.
 - Per-slice coverage (by metadata key).
 - Emit an OpenTelemetry/Logfire attribute set with the verdict.
 - Pre-commit hook and a pytest plugin (`assert_integrity(report)`).
-- Upstream contributions: pydantic-evals coverage counts (#7928) and name-collision fix (#10636).
+- Upstream contributions: pydantic-evals coverage counts (#7928). Upstream resolved #10636 in #20422.
 
 ## 15. Amendments
 

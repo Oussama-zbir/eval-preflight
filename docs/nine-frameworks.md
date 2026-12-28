@@ -31,6 +31,8 @@ FAIL  evaluator-errors        FlakyScore() errored on 3/4: RuntimeError: judge q
 name get `_2`, `_3` suffixes per case, counting only those that succeeded on that case. When the
 strict `Judge` raises, the lenient one's 1.0 is stored as `Judge`, and the `Judge` average mixes two
 rubrics ([pydantic/pydantic-ai#10636](https://github.com/pydantic/pydantic-ai/issues/10636)).
+This affects pydantic-evals through 2.84.0. Upstream fixed it in
+[#20422](https://github.com/pydantic/pydantic-ai/pull/20422).
 Fixture: [`name_shift.json`](../tests/fixtures/pydantic_evals/name_shift.json); the full output is
 in the [README](../README.md#the-problem-in-ten-seconds).
 

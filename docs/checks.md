@@ -143,11 +143,13 @@ FAIL  evaluator-errors        Judge(rubric='strict') errored on 3/4: RuntimeErro
 Only measurements that carry a value count. A failed evaluator keeps its display name, but nothing
 was filed under it, so it cannot shift a score.
 
-**Why it matters.** In pydantic-evals, two evaluators with the same default name are disambiguated
-with `_2`, `_3` suffixes per case, counting only evaluators that succeeded. When the first one fails
+**Why it matters.** In pydantic-evals through 2.84.0, evaluators with the same default name get suffixes
+(`_2`, `_3`) per case, counting only evaluators that succeeded. When the first one fails
 on a case, the second one's value is stored under the first one's name
 ([pydantic/pydantic-ai#10636](https://github.com/pydantic/pydantic-ai/issues/10636)). The average
-for `"Judge"` then mixes two different judges.
+for `"Judge"` then mixes two different judges. With the upstream fix in
+[#20422](https://github.com/pydantic/pydantic-ai/pull/20422), the lenient score stays under
+`Judge_2`. The strict judge still fails coverage (1/4) and errors on 3/4 case-runs.
 
 **Default.** Always FAIL; there is no threshold. One finding per ambiguous name or id, showing the
 mapping. Case lists longer than five are truncated in the message (`(+N more)`) but complete in

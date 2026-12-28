@@ -25,7 +25,13 @@ from eval_preflight import (
     from_pydantic_evals,
     load,
 )
-from tests.scenarios import SCENARIOS, make_fixtures, run_scenario
+from tests.scenarios import (
+    SCENARIOS,
+    assert_fixed_name_shift,
+    has_stable_judge_keys,
+    make_fixtures,
+    run_scenario,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "pydantic_evals"
 UNKNOWN = "; the report does not record whether it was attached there"
@@ -197,10 +203,12 @@ def test_golden_datasets_add_no_nulls(scenario: str) -> None:
     # Every golden evaluator is dataset-wide and produces a value or a failure.
     dataset, _, _ = make_fixtures.SCENARIOS[scenario]
     report = run_scenario(scenario)
-    assert (
-        from_pydantic_evals(report, dataset=dataset).cases
-        == load(FIXTURES / f"{scenario}.json").cases
-    )
+    run = from_pydantic_evals(report, dataset=dataset)
+    if scenario == "name_shift" and has_stable_judge_keys(report):
+        assert run.cases == from_pydantic_evals(report).cases
+        assert_fixed_name_shift(run)
+    else:
+        assert run.cases == load(FIXTURES / f"{scenario}.json").cases
 
 
 def test_scenario_a_fails_with_the_dataset() -> None:

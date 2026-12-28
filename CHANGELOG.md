@@ -5,6 +5,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- Tests and upstream CI accept the stable evaluator names from pydantic-evals
+  [#20422](https://github.com/pydantic/pydantic-ai/pull/20422). The original 2.61.0 fixture
+  still tests the name shift affecting reports through 2.84.0. Runtime checks are unchanged.
+
 ## [0.3.0] — 2026-12-02
 
 Coverage on case-scoped evaluators ([SPEC.md](SPEC.md) §15, amendment 6): `--coverage-scope`
