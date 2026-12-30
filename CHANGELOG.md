@@ -10,6 +10,11 @@ All notable changes to this project are documented here. The format follows
   [#20422](https://github.com/pydantic/pydantic-ai/pull/20422). The original 2.61.0 fixture
   still tests the name shift affecting reports through 2.84.0. Runtime checks are unchanged.
 
+### Fixed
+- `aggregation-consistency` no longer crashes with `OverflowError` (an uncaught traceback that
+  exited 1, the code for a FAIL verdict) when finite scores sum past the float range, e.g. two
+  scores of `1e308`. Means that do not overflow are computed exactly as before.
+
 ## [0.3.0] — 2026-12-02
 
 Coverage on case-scoped evaluators ([SPEC.md](SPEC.md) §15, amendment 6): `--coverage-scope`

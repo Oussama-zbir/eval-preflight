@@ -367,3 +367,15 @@ def test_unreadable_baseline_exits_2(tmp_path: Path, capsys: pytest.CaptureFixtu
     code, out, err = run_cli(capsys, str(BASELINE), "--baseline", str(tmp_path / "nope.json"))
     assert (code, out) == (2, "")
     assert err.startswith("eval-preflight: error: baseline: cannot read")
+
+
+def test_huge_finite_scores_are_checked_not_crashed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rows = [{"case_id": c, "measurements": [measurement(1e308)]} for c in ("c1", "c2")]
+    path = tmp_path / "huge.jsonl"
+    path.write_text("".join(json.dumps(r) + "\n" for r in rows))
+    code, out, _ = run_cli(capsys, str(path))
+    assert code == 0
+    message = "e: pooled = mean of per-case means = 1e+308"
+    assert row("PASS", "aggregation-consistency", message) in out

@@ -1,3 +1,4 @@
+import sys
 from typing import Any
 
 import pytest
@@ -194,3 +195,39 @@ def test_reported_aggregate_ignores_non_finite_raw_values() -> None:
     finding = reported_finding(findings(result_run))
     assert finding.severity == "PASS"
     assert finding.message == 'reported "e" = 1 reproduced from 1 of 2 cases'
+
+
+MAX = sys.float_info.max
+
+
+@pytest.mark.parametrize(
+    ("values", "expected"),
+    [
+        ([1e308, 1e308], 1e308),
+        ([MAX, MAX, MAX], MAX),
+        ([MAX, -MAX, MAX], MAX / 3),
+        ([-MAX, -MAX], -MAX),
+    ],
+)
+def test_huge_finite_values_whose_sum_overflows_are_averaged(
+    values: list[float], expected: float
+) -> None:
+    cases = [case(f"c{i}", m("e", v)) for i, v in enumerate(values)]
+    found = findings(reported(run(*cases), e=expected))
+    estimator = by_subject(found)["e"]
+    assert estimator.severity == "PASS"
+    assert estimator.details["pooled"] == pytest.approx(expected)
+    assert estimator.details["mean_of_cases"] == pytest.approx(expected)
+    assert reported_finding(found).severity == "PASS"
+
+
+def test_huge_values_within_one_case_are_averaged_per_case() -> None:
+    result_run = run(case("a", m("e", MAX), run_index=0), case("a", m("e", MAX), run_index=1))
+    finding = by_subject(findings(result_run))["e"]
+    assert finding.severity == "PASS"
+    assert finding.details["mean_of_cases"] == MAX
+
+
+def test_largest_sum_that_does_not_overflow_keeps_the_exact_mean() -> None:
+    finding = by_subject(findings(run(case("c1", m("e", MAX)), case("c2", m("e", 0.0)))))["e"]
+    assert finding.details["pooled"] == MAX / 2

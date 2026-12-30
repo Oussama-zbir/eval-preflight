@@ -48,13 +48,21 @@ def _has_id(evaluator_id: str) -> Callable[[Measurement], bool]:
     return lambda m: m.evaluator.id == evaluator_id
 
 
+def _mean(values: list[float]) -> float:
+    try:
+        return math.fsum(values) / len(values)
+    except OverflowError:
+        # The sum of finite values can overflow although their mean cannot: scale into [-1, 1].
+        scale = max(abs(v) for v in values)
+        return scale * (math.fsum(v / scale for v in values) / len(values))
+
+
 def _pooled(values: _Values) -> float:
-    flat = [v for vs in values.values() for v in vs]
-    return math.fsum(flat) / len(flat)
+    return _mean([v for vs in values.values() for v in vs])
 
 
 def _mean_of_cases(values: _Values) -> float:
-    return math.fsum(math.fsum(vs) / len(vs) for vs in values.values()) / len(values)
+    return _mean([_mean(vs) for vs in values.values()])
 
 
 def _close(a: float, b: float, tolerance: float) -> bool:
